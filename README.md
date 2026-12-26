@@ -46,7 +46,7 @@ Tek bir eklentiyle **İTÜ Ninova**, **İTÜ OBS / Kepler (salt-okunur)** ve **�
 ### 1. Hızlı Kurulum (macOS / Linux)
 
 ```bash
-git clone https://github.com/<kullanici-adin>/itu-antigravity.git
+git clone https://github.com/ozbekci/itu-antigravity.git
 cd itu-antigravity
 chmod +x scripts/install.sh
 ./scripts/install.sh

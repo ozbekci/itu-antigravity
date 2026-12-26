@@ -4,6 +4,8 @@
   "version": "0.1.0",
   "description": "Connects Antigravity to Istanbul Technical University (İTÜ) Ninova, OBS/Kepler (read-only), and İTÜMail to browse courses, download slides/assignments, check grades & schedules, and read or send university emails.",
   "logo": "assets/logo.svg",
+  "homepage": "https://github.com/ozbekci/itu-antigravity",
+  "repository": "https://github.com/ozbekci/itu-antigravity",
   "suggestedPrompts": [
     "Ninova'daki derslerimi, son duyuruları ve yaklaşan ödevleri listele",
     "OBS ders programımı ve son dönem notlarımı getir",
