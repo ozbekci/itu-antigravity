@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+
+# Secrets & local state (never commit!)
+.env
+.env.*
+cookies.json
+*.cookie
+*.key
+*.pem
+
+# IDE & OS
+.DS_Store
+.vscode/
+.idea/
+.pytest_cache/
+.mypy_cache/
