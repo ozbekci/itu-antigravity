@@ -442,6 +442,13 @@ class ITUMCPServer:
 
     def serve_stdio(self) -> None:
         """Run the newline-delimited JSON-RPC stdio event loop."""
+        for stream in (sys.stdin, sys.stdout, sys.stderr):
+            reconf = getattr(stream, "reconfigure", None)
+            if callable(reconf):
+                try:
+                    reconf(encoding="utf-8", errors="replace")
+                except Exception:
+                    pass
         try:
             for raw_line in sys.stdin:
                 line = raw_line.strip()

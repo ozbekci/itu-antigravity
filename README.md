@@ -35,7 +35,7 @@ Tek bir eklentiyle **İTÜ Ninova**, **İTÜ OBS / Kepler (salt-okunur)** ve **�
 ## Güvenlik Modeli
 
 - **Şifreler asla düz metin dosyada veya sohbet geçmişinde saklanmaz.**
-- macOS'ta doğrudan yerel **Keychain** (`/usr/bin/security`), Windows/Linux'ta opsiyonel `keyring` (`pip install 'itu-antigravity[keyring]'`) kullanılır.
+- macOS'ta doğrudan yerel **Keychain** (`/usr/bin/security`), Windows'ta **Windows Credential Manager**, Linux'ta **SecretService / KWallet** (`keyring` paketi Windows/Linux'ta otomatik kurulur) kullanılır.
 - Oturum çerezleri yalnızca `~/.config/itu-antigravity/cookies.json` dosyasında `0600` (sadece kullanıcı okuyabilir) izniyle tutulur.
 - `girisv3` CAPTCHA veya 2FA isterse araç bunu asla atlatmaya çalışmaz; tarayıcıda giriş yaptıktan sonra `itu-antigravity import-cookies` ile oturum çerezinizi aktarabilirsiniz.
 
@@ -43,7 +43,9 @@ Tek bir eklentiyle **İTÜ Ninova**, **İTÜ OBS / Kepler (salt-okunur)** ve **�
 
 ## Kurulum
 
-### 1. Hızlı Kurulum (macOS / Linux)
+### 1. Hızlı Kurulum
+
+**macOS / Linux:**
 
 ```bash
 git clone https://github.com/ozbekci/itu-antigravity.git
@@ -52,30 +54,39 @@ chmod +x scripts/install.sh
 ./scripts/install.sh
 ```
 
+**Windows (PowerShell):**
+
+```powershell
+git clone https://github.com/ozbekci/itu-antigravity.git
+cd itu-antigravity
+powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1
+```
+
 ### 2. Manuel Kurulum
 
 ```bash
 python3 -m venv .venv
+# macOS / Linux:
 source .venv/bin/activate
+# Windows (PowerShell):
+# .\.venv\Scripts\Activate.ps1
 pip install -e .
-# Windows / Linux için önerilen ek paket:
-# pip install -e ".[keyring]"
 ```
 
-Ardından eklentiyi Antigravity'ye tanıtmak için `~/.gemini/config/plugins/itu/` klasörüne kopyalayın veya `scripts/install.sh` kullanın.
+Ardından eklentiyi Antigravity'ye tanıtmak için `~/.gemini/config/plugins/itu/` (`%USERPROFILE%\.gemini\config\plugins\itu\` Windows'ta) klasörüne kopyalayın veya `scripts/install.sh` / `scripts/install.ps1` kullanın.
 
 ### 3. İTÜ Hesabını Kaydet (Tek Seferlik)
 
-Terminalde şu komutu çalıştırın (şifre ekranda görünmez ve doğrudan Keychain'e kaydedilir):
+Terminalde şu komutu çalıştırın (şifre ekranda görünmez ve doğrudan Keychain / Windows Credential Manager'a kaydedilir):
 
 ```bash
-itu-antigravity login
-```
+# macOS / Linux:
+.venv/bin/itu-antigravity login
+.venv/bin/itu-antigravity test
 
-Bağlantıyı test edin:
-
-```bash
-itu-antigravity test
+# Windows (PowerShell):
+.\.venv\Scripts\itu-antigravity.exe login
+.\.venv\Scripts\itu-antigravity.exe test
 ```
 
 ---
@@ -104,7 +115,9 @@ itu-antigravity/
 ├── assets/logo.svg         # Eklenti logosu
 ├── rules/AGENTS.md         # Güvenlik ve onay kuralları
 ├── skills/itu/SKILL.md     # Antigravity iş akışı rehberi
-├── scripts/install.sh      # Tek komutluk kurulum betiği
+├── scripts/
+│   ├── install.sh          # macOS / Linux kurulum betiği
+│   └── install.ps1         # Windows (PowerShell) kurulum betiği
 ├── pyproject.toml          # Python paket tanımı
 ├── src/itu_antigravity/
 │   ├── auth.py             # Keychain + girisv3 SSO + çerez yönetimi
