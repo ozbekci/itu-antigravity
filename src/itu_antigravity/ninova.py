@@ -72,23 +72,50 @@ def parse_courses_html(html: str, base_url: str = NINOVA_BASE_URL) -> list[dict[
         seen_urls.add(full_url)
 
         label = _clean_text(link)
-        # Try parent li/span for full course title if link only shows code
-        parent_text = _clean_text(link.parent) if link.parent else ""
-        code_match = re.search(r"\b([A-ZÇĞİÖŞÜ]{2,5}\s*\d{3}[A-Z]?)\b", label or parent_text)
+        # Extract full course name and non-truncated class title from Ninova's sibling <script> Tip(...)
+        course_title = ""
+        class_title = label
+        li_node = link.find_parent("li")
+        if li_node is not None:
+            script_el = li_node.find("script")
+            if script_el and script_el.string:
+                script_text = script_el.string
+                m_course = re.search(r"font-weight:bold[^>]*>([^<]+)<", script_text)
+                if m_course:
+                    course_title = " ".join(m_course.group(1).split())
+                m_title = re.search(r"var\s+title\s*=\s*'([^']+)'", script_text)
+                if m_title:
+                    class_title = " ".join(m_title.group(1).split())
+
+        # Check outer parent <li> (Ninova wraps classes inside a parent course <li> with course code)
+        outer_text = ""
+        if li_node is not None:
+            outer_li = li_node.find_parent("ul")
+            if outer_li is not None and outer_li.parent is not None:
+                # Direct text/span of outer course node before the nested <ul>
+                first_span = outer_li.parent.find(["span", "a"], recursive=False)
+                if first_span:
+                    outer_text = _clean_text(first_span)
+
+        search_pool = " ".join(part for part in (outer_text, course_title, class_title, label) if part)
+        code_match = re.search(r"\b([A-ZÇĞİÖŞÜ]{2,5}\s*\d{3}[A-Z]?)\b", search_pool)
         code = code_match.group(1) if code_match else ""
-        id_match = re.search(r"/(?:Sinif|sinif)/(\d+)", full_url)
+        id_match = re.search(r"/(?:Sinif|sinif)/(\d+(?:\.\d+)?)", full_url)
         course_id = id_match.group(1) if id_match else Path(urlparse(full_url).path).name
 
-        title = label or parent_text or course_id
-        # If parent contains a richer title (e.g. "BLG 335E - Analysis of Algorithms")
-        if len(parent_text) > len(title) and len(parent_text) < 160 and title in parent_text:
-            title = parent_text
+        if course_title and class_title and course_title.lower() not in class_title.lower():
+            display_name = f"{course_title} ({class_title})"
+        else:
+            display_name = course_title or class_title or course_id
+        if code and code not in display_name:
+            display_name = f"{code} - {display_name}"
 
         courses.append(
             {
                 "id": course_id,
                 "code": code,
-                "name": title,
+                "name": display_name,
+                "class_label": class_title,
                 "url": full_url,
                 "announcements_url": f"{full_url}/Duyurular",
                 "assignments_url": f"{full_url}/Odevler",

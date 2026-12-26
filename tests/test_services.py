@@ -130,15 +130,36 @@ class NinovaTests(unittest.TestCase):
 
 class OBSTests(unittest.TestCase):
     def test_jwt_and_authenticated_json_profile(self) -> None:
+        import base64
+
         fake_jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NSJ9.signature123"
+        fake_pdf_b64 = base64.b64encode(b"%PDF-1.4 fake transcript").decode("ascii")
 
         def handler(request: httpx.Request) -> httpx.Response:
             url = str(request.url)
             if url.endswith("/ogrenci/auth/jwt"):
                 return httpx.Response(200, text=fake_jwt)
-            if url.endswith("/api/ogrenci/bilgi"):
+            if url.endswith("/api/ogrenci/KisiselBilgiler/"):
                 self.assertEqual(request.headers.get("Authorization"), f"Bearer {fake_jwt}")
-                return httpx.Response(200, json={"ad": "Adil", "bolum": "Bilgisayar Mühendisliği", "gano": 3.45})
+                return httpx.Response(200, json={"kisiselBilgiler": {"ad": "Adil", "soyad": "Test"}})
+            if url.endswith("/api/ogrenci/OgrenciProgamListesi/"):
+                return httpx.Response(
+                    200,
+                    json={"ogrenciProgramBilgiListesi": [{"ogrenciProgramId": 42, "programAdi": "Bilgisayar Müh."}]},
+                )
+            if url.endswith("/api/ogrenci/AkademikDurum/42"):
+                return httpx.Response(200, json={"akademikDurum": {"gano": 3.45}})
+            if url.endswith("/api/ogrenci/DanismanBilgi"):
+                return httpx.Response(200, json={"ogrenciDanismanBilgiList": [{"ad": "Prof. Dr. X"}]})
+            if url.endswith("/api/ogrenci/DonemListesi/"):
+                return httpx.Response(
+                    200,
+                    json={"ogrenciDonemListesi": [{"akademikDonemId": 806, "akademikDonemAdi": "2026-2027 Güz"}]},
+                )
+            if url.endswith("/api/ogrenci/sinif/KayitliSinifListesi/806"):
+                return httpx.Response(200, json={"kayitSinifResultList": [{"crn": "10101", "dersKodu": "BLG 335E"}]})
+            if url.endswith("/api/ogrenci/Belgeler/TranskriptOnizleme"):
+                return httpx.Response(200, json={"belgeAsByteArray": fake_pdf_b64})
             if "DersProgramSearch" in url:
                 return httpx.Response(200, json=[{"crn": "10101", "dersKodu": "BLG 335E"}])
             return httpx.Response(404)
@@ -152,7 +173,15 @@ class OBSTests(unittest.TestCase):
                 obs = OBSClient(session)
                 prof = obs.get_profile()
                 self.assertEqual(prof["format"], "json")
-                self.assertEqual(prof["data"]["gano"], 3.45)
+                self.assertEqual(prof["academic_status"][0]["status"]["gano"], 3.45)
+
+                courses = obs.get_courses()
+                self.assertEqual(courses["semester_id"], 806)
+                self.assertEqual(courses["courses"][0]["crn"], "10101")
+
+                tr = obs.get_transcript(dest_dir=tmp)
+                self.assertTrue(Path(tr["path"]).exists())
+                self.assertEqual(Path(tr["path"]).read_bytes(), b"%PDF-1.4 fake transcript")
 
                 pub = obs.search_public_course_schedule("BLG")
                 self.assertEqual(pub["department"], "BLG")

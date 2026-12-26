@@ -102,19 +102,37 @@ TOOLS: list[dict[str, Any]] = [
     ),
     _tool_def(
         "obs_get_courses",
-        "List registered courses and CRNs for the active semester from ITU OBS/Kepler (read-only).",
+        "List registered courses and CRNs for the active (or specified) semester from ITU OBS/Kepler (read-only).",
+        properties={
+            "semester_id": {"type": "integer", "description": "Optional akademikDonemId (defaults to active semester)."},
+        },
     ),
     _tool_def(
         "obs_get_schedule",
         "Fetch the student's weekly class schedule (days, times, rooms, instructors) from ITU OBS/Kepler (read-only).",
+        properties={
+            "semester_id": {"type": "integer", "description": "Optional akademikDonemId (defaults to active semester)."},
+        },
     ),
     _tool_def(
         "obs_get_grades",
-        "Fetch current term grades and exam scores from ITU OBS/Kepler (read-only).",
+        "Fetch current term in-term grades, letter grades, and attendance from ITU OBS/Kepler (read-only).",
+        properties={
+            "semester_id": {"type": "integer", "description": "Optional akademikDonemId (defaults to active semester)."},
+        },
     ),
     _tool_def(
         "obs_get_transcript",
-        "Fetch academic transcript history and GPA breakdown from ITU OBS/Kepler (read-only).",
+        "Download the official OBS transcript PDF (Turkish or English) to local disk and return its path so Antigravity can read it (read-only).",
+        properties={
+            "language": {
+                "type": "string",
+                "enum": ["tr", "en"],
+                "description": "Transcript language: 'tr' (default) or 'en'.",
+                "default": "tr",
+            },
+            "dest_dir": {"type": "string", "description": "Optional custom output directory (defaults to ~/Documents/ITU/OBS)."},
+        },
     ),
     _tool_def(
         "obs_search_course_schedule",
@@ -294,10 +312,13 @@ class ITUMCPServer:
             ),
             # OBS
             "obs_get_profile": lambda a: self.obs.get_profile(),
-            "obs_get_courses": lambda a: self.obs.get_courses(),
-            "obs_get_schedule": lambda a: self.obs.get_schedule(),
-            "obs_get_grades": lambda a: self.obs.get_grades(),
-            "obs_get_transcript": lambda a: self.obs.get_transcript(),
+            "obs_get_courses": lambda a: self.obs.get_courses(semester_id=a.get("semester_id")),
+            "obs_get_schedule": lambda a: self.obs.get_schedule(semester_id=a.get("semester_id")),
+            "obs_get_grades": lambda a: self.obs.get_grades(semester_id=a.get("semester_id")),
+            "obs_get_transcript": lambda a: self.obs.get_transcript(
+                language=str(a.get("language", "tr")),
+                dest_dir=a.get("dest_dir"),
+            ),
             "obs_search_course_schedule": lambda a: self.obs.search_public_course_schedule(
                 department_code=a["department_code"],
                 level=str(a.get("level", "LS")),

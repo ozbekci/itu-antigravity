@@ -123,8 +123,7 @@ def cmd_debug(args: argparse.Namespace) -> int:
             print(resp.text[:2500])
             return 0
         if args.target == "obs":
-            path = args.path or "/api/ogrenci/bilgi"
-            result = OBSClient(session).inspect_endpoint(path)
+            result = OBSClient(session).inspect_endpoint(args.path)
             print(json.dumps(result, ensure_ascii=False, indent=2))
             return 0
     return 1
