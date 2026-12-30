@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68.0", "wheel"]
+requires = ["setuptools>=77.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,7 +7,8 @@ name = "itu-mcp"
 version = "0.2.0"
 description = "MCP server for Istanbul Technical University (ITU) Ninova, OBS/Kepler, and ITUMail. Works with any MCP client."
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.10"
 authors = [
     { name = "ITU MCP Contributors" }
@@ -16,7 +17,6 @@ keywords = ["itu", "ninova", "obs", "kepler", "itumail", "mcp", "claude", "curso
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Education",
-    "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
