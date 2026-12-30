@@ -88,15 +88,12 @@ class ClientInstallTests(unittest.TestCase):
         server = tomllib.loads(codex_toml(spec))["mcp_servers"]["itu-campus"]
         self.assertEqual(server, {"command": spec.command, "args": ["-m", "x"], "env": {"A": "1"}})
 
-    def test_antigravity_gets_the_plugin_bundle(self) -> None:
-        plugin = Path(install("antigravity", SPEC, self.home))
-        manifest = json.loads((plugin / "plugin.json").read_text(encoding="utf-8"))
-        self.assertEqual(manifest["name"], "itu")
-        self.assertTrue((plugin / manifest["logo"]).is_file())
-        self.assertTrue((plugin / "rules" / "AGENTS.md").is_file())
-        self.assertTrue((plugin / "skills" / "itu" / "SKILL.md").is_file())
-        config = json.loads((plugin / "mcp_config.json").read_text(encoding="utf-8"))
-        self.assertEqual(config["mcpServers"]["itu-campus"]["command"], SPEC.command)
+    def test_antigravity_accepts_an_empty_config_file(self) -> None:
+        path = self.home / ".gemini" / "config" / "mcp_config.json"
+        path.parent.mkdir(parents=True)
+        path.touch()
+        install("antigravity", SPEC, self.home)
+        self.assertIn("itu-campus", json.loads(path.read_text(encoding="utf-8"))["mcpServers"])
 
     def test_claude_code_uses_its_cli(self) -> None:
         done = mock.Mock(returncode=0, stdout="", stderr="")

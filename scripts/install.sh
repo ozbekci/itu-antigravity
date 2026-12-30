@@ -11,9 +11,6 @@ python3 -m venv "${VENV_DIR}"
 
 echo "==> Installing itu-mcp (editable)"
 "${VENV_DIR}/bin/pip" install --upgrade pip >/dev/null
-# The package used to be called itu-antigravity and owns the same commands.
-"${VENV_DIR}/bin/pip" uninstall -y itu-antigravity >/dev/null 2>&1 || true
-rm -rf "${REPO_DIR}/src/itu_antigravity.egg-info"
 "${VENV_DIR}/bin/pip" install -e "${REPO_DIR}"
 
 if [ "$#" -gt 0 ]; then

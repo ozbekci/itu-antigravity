@@ -52,7 +52,7 @@ Python 3.10 veya üstü gerekir.
 **macOS / Linux:**
 
 ```bash
-git clone https://github.com/ozbekci/itu-antigravity.git itu-mcp
+git clone https://github.com/ozbekci/itu-mcp.git
 cd itu-mcp
 ./scripts/install.sh claude-code
 ```
@@ -60,7 +60,7 @@ cd itu-mcp
 **Windows (PowerShell):**
 
 ```powershell
-git clone https://github.com/ozbekci/itu-antigravity.git itu-mcp
+git clone https://github.com/ozbekci/itu-mcp.git
 cd itu-mcp
 powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1 claude-code
 ```
@@ -74,7 +74,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1 claude-code
 | `cursor` | Cursor | `~/.cursor/mcp.json` |
 | `vscode` | VS Code | Kullanıcı profilindeki `mcp.json` |
 | `codex` | Codex | `~/.codex/config.toml` |
-| `antigravity` | Antigravity | `~/.gemini/config/plugins/itu/` |
+| `antigravity` | Antigravity | `~/.gemini/config/mcp_config.json` |
 
 Sonradan araç eklemek için:
 
@@ -127,10 +127,6 @@ Sunucu bilgisayarınızda çalışır. Yalnızca uzak (HTTP) MCP sunucusu kabul 
 
 Kapatmak için aynı komutu `--enable-mail-send` olmadan çalıştırın.
 
-### itu-antigravity'den Geçiş
-
-Kurulum betiğini yeniden çalıştırın. Kayıtlı girişiniz ve çerezleriniz çalışmaya devam eder, `itu-antigravity` komutu da `itu-mcp` ile aynı işi yapar. Mail gönderme artık varsayılan olarak kapalıdır.
-
 ---
 
 ## CLI Komutları
@@ -166,8 +162,7 @@ itu-mcp mcp                              # stdio sunucusunu elle başlat
 │   ├── config.py           # Endpoint'ler ve güvenli dosya yolu yardımcıları
 │   ├── mail.py             # IMAP / SMTP İTÜMail istemcisi
 │   ├── ninova.py           # Ninova HTML parser ve dosya indirici
-│   ├── obs.py              # OBS / Kepler salt-okunur istemcisi
-│   └── antigravity/        # Antigravity eklenti dosyaları (manifest, kurallar, skill)
+│   └── obs.py              # OBS / Kepler salt-okunur istemcisi
 └── tests/                  # Birim testleri
 ```
 
@@ -178,7 +173,7 @@ itu-mcp mcp                              # stdio sunucusunu elle başlat
 | Değişken | Varsayılan | Açıklama |
 | --- | --- | --- |
 | `ITU_DOWNLOAD_DIR` | `~/Documents/ITU` | Ninova ve Mail dosyalarının indirileceği ana klasör |
-| `ITU_CONFIG_DIR` | `~/.config/itu-mcp` (varsa eski `~/.config/itu-antigravity`) | Profil ve çerez önbellek klasörü |
+| `ITU_CONFIG_DIR` | `~/.config/itu-mcp` | Profil ve çerez önbellek klasörü |
 | `ITU_ENABLE_MAIL_SEND` | kapalı | `1` ise ajanlar `mail_send` kullanabilir |
 | `ITU_IMAP_HOST` / `ITU_IMAP_PORT` | `imap.itu.edu.tr` / `993` | İTÜ IMAP sunucusu |
 | `ITU_SMTP_HOST` / `ITU_SMTP_PORT` | `smtp.itu.edu.tr` / `587` | İTÜ SMTP sunucusu |

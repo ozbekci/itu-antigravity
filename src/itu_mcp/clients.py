@@ -9,7 +9,6 @@ import shutil
 import subprocess
 import sys
 from dataclasses import dataclass
-from importlib.resources import as_file, files
 from pathlib import Path
 from typing import Any, Callable
 
@@ -150,16 +149,7 @@ def _install_claude_code(_home: Path, spec: ServerSpec) -> str:
 
 
 def _install_antigravity(home: Path, spec: ServerSpec) -> str:
-    plugin_dir = home / ".gemini" / "config" / "plugins" / "itu"
-    with as_file(files("itu_mcp") / "antigravity") as bundle:
-        shutil.copytree(
-            bundle,
-            plugin_dir,
-            dirs_exist_ok=True,
-            ignore=shutil.ignore_patterns(".DS_Store"),
-        )
-    _install_json(plugin_dir / "mcp_config.json", "mcpServers", spec.as_json())
-    return str(plugin_dir)
+    return _install_json(home / ".gemini" / "config" / "mcp_config.json", "mcpServers", spec.as_json())
 
 
 def _install_claude_desktop(home: Path, spec: ServerSpec) -> str:

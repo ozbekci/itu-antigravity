@@ -27,11 +27,6 @@ $Bin = Join-Path $VenvDir "Scripts\itu-mcp.exe"
 
 Write-Host "==> Installing itu-mcp (editable, with Windows Credential Manager keyring)"
 & $PipBin install --upgrade pip | Out-Null
-# The package used to be called itu-antigravity and owns the same commands.
-if ((& $PipBin list --format=freeze) -match "^itu[-_]antigravity==") {
-    & $PipBin uninstall -y itu-antigravity | Out-Null
-}
-Remove-Item -Recurse -Force -ErrorAction SilentlyContinue (Join-Path $RepoDir "src\itu_antigravity.egg-info")
 & $PipBin install -e $RepoDir
 if ($LASTEXITCODE -ne 0) { throw "pip install basarisiz oldu." }
 

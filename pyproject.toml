@@ -12,7 +12,7 @@ requires-python = ">=3.10"
 authors = [
     { name = "ITU MCP Contributors" }
 ]
-keywords = ["itu", "ninova", "obs", "kepler", "itumail", "mcp", "claude", "cursor", "codex", "antigravity"]
+keywords = ["itu", "ninova", "obs", "kepler", "itumail", "mcp", "claude", "cursor", "codex"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Education",
@@ -36,11 +36,6 @@ dev = ["pytest>=8.0.0"]
 
 [project.scripts]
 itu-mcp = "itu_mcp.cli:main"
-# Old command name, kept so existing setups do not break.
-itu-antigravity = "itu_mcp.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
-
-[tool.setuptools.package-data]
-itu_mcp = ["antigravity/**/*"]

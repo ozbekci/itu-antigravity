@@ -157,7 +157,7 @@ TOOLS: list[dict[str, Any]] = [
     ),
     _tool_def(
         "obs_get_transcript",
-        "Download the official OBS transcript PDF (Turkish or English) to local disk and return its path so Antigravity can read it (read-only).",
+        "Download the official OBS transcript PDF (Turkish or English) to local disk and return its path so the agent can read it (read-only).",
         properties={
             "language": {
                 "type": "string",

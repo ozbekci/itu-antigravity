@@ -9,8 +9,7 @@ from pathlib import Path
 APP_NAME = "itu-mcp"
 KEYCHAIN_SERVICE = "itu-mcp"
 
-# Name used before the project became client-agnostic. Existing logins and
-# cookies saved under it keep working without a new login.
+# Name the project had before 0.2.0. Logins and cookies saved under it keep working.
 LEGACY_APP_NAME = "itu-antigravity"
 LEGACY_KEYCHAIN_SERVICE = "itu-antigravity"
 
