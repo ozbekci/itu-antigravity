@@ -62,6 +62,9 @@ def parse_courses_html(html: str, base_url: str = NINOVA_BASE_URL) -> list[dict[
             continue
         if not re.search(r"/(?:Sinif|sinif)/\d+", href) and not re.search(r"/tr/dersler/[^/]+/[^/]+", href):
             continue
+        # The dashboard also links to single announcements and assignments (/Sinif/123/Duyuru/9)
+        if re.search(r"/Sinif/\d+(?:\.\d+)?/(?:Duyuru|Odev)/", href, re.I):
+            continue
         # Skip sub-page links like /Sinif/123/Duyurular
         if re.search(r"/(Duyurular|SinifDosyalari|DersDosyalari|Odevler|Notlar|Yoklama|Tartisma)", href, re.I):
             continue
@@ -136,8 +139,28 @@ def parse_announcements_html(
     soup = BeautifulSoup(html, "html.parser")
     results: list[dict[str, Any]] = []
 
+    # Dashboard table: title link + course name in the first cell, date in the second
+    for row in soup.select("table[id*='gvDuyuru'] tr"):
+        link_el = row.select_one("a[href*='/Duyuru/']")
+        if link_el is None:
+            continue
+        cells = row.find_all("td", recursive=False)
+        title = _clean_text(link_el)
+        results.append(
+            {
+                "title": title,
+                "date": _clean_text(cells[-1]) if len(cells) > 1 else "",
+                "author": "",
+                "body": "",
+                "url": urljoin(page_url, str(link_el["href"])),
+                "course": _clean_text(cells[0]).removeprefix(title).strip() if cells else "",
+            }
+        )
+    if results:
+        return results[:limit]
+
     blocks = soup.select(
-        ".duyuruGoruntuleme, .duyuru, .announcement, .duyuruKutusu, table.veriListesi tr"
+        ".duyuruGoruntule, .duyuruGoruntuleme, .duyuru, .announcement, .duyuruKutusu, table.veriListesi tr"
     )
     for block in blocks:
         if len(results) >= limit:
@@ -167,6 +190,11 @@ def parse_announcements_html(
         title_el = block.select_one("h2, h3, h4, .duyuruBaslik, .baslik, strong, a")
         date_el = block.select_one(".duyuruTarih, .tarih, time, .date")
         author_el = block.select_one(".duyuruYazar, .yazar, .author")
+        if author_el is None:
+            # Ninova uses the same class for the date (first) and the author (last)
+            stamps = [el for el in block.select("span.tarih") if _clean_text(el)]
+            if len(stamps) > 1:
+                author_el = stamps[-1]
         course_el = block.select_one(".duyuru-sinif-adi, .sinifAdi")
         body_el = block.select_one(".duyuruIcerik, .icerik, .duyuruMetin, p")
         link_el = block.find("a", href=True)
@@ -190,13 +218,52 @@ def parse_announcements_html(
     return results[:limit]
 
 
+def parse_announcement_body(html: str) -> str:
+    """Return the full text of a single announcement page (lists cut it off with '...')."""
+    body = BeautifulSoup(html, "html.parser").select_one(".duyuruGoruntule .icerik")
+    if body is None:
+        return ""
+    return "\n".join(line.strip() for line in body.get_text("\n").splitlines() if line.strip())
+
+
+_NINOVA_DATE = re.compile(r"\d{1,2} \w+ \d{4} \d{1,2}:\d{2}")
+
+
 def parse_assignments_html(html: str, page_url: str) -> list[dict[str, Any]]:
     """Parse Ninova /Odevler table into structured assignments."""
     soup = BeautifulSoup(html, "html.parser")
     assignments: list[dict[str, Any]] = []
 
-    rows = soup.select("table.veriListesi tr, table tr")
-    for row in rows:
+    # Current layout: one cell per assignment with labelled dates and upload counts
+    for row in soup.select("table[id*='gvOdev'] tr"):
+        link_el = row.select_one("h2 a[href*='/Odev/']")
+        if link_el is None:
+            continue
+        dates = _NINOVA_DATE.findall(_clean_text(row))
+        counts = [_clean_text(el) for el in row.select("strong.uyari")]
+        numbers = [int(c) for c in counts if c.isdigit()]
+        requested, uploaded = numbers[:2] if len(numbers) >= 2 else (None, None)
+        if requested is None:
+            status = ""
+        elif requested == 0:
+            status = "no file upload requested"
+        else:
+            status = f"{uploaded}/{requested} files uploaded"
+        assignments.append(
+            {
+                "title": _clean_text(link_el),
+                "url": urljoin(page_url, str(link_el["href"])),
+                "start_date": dates[0] if dates else "",
+                "due_date": dates[1] if len(dates) > 1 else "",
+                "status": status,
+                "files_requested": requested,
+                "files_uploaded": uploaded,
+            }
+        )
+    if assignments:
+        return assignments
+
+    for row in soup.select("table.veriListesi tr"):
         cells = row.find_all("td")
         if len(cells) < 2:
             continue
@@ -223,7 +290,13 @@ def parse_assignments_html(html: str, page_url: str) -> list[dict[str, Any]]:
 def parse_assignment_detail_html(html: str, page_url: str) -> dict[str, Any]:
     """Parse a single Ninova assignment detail page including description and attached files."""
     soup = BeautifulSoup(html, "html.parser")
-    main = soup.select_one(".odevDetay, #content, .icerik, main") or soup.body or soup
+    # .orta .ic is tried on its own because the page-wide .icerik wrapper comes before it
+    main = (
+        soup.select_one(".orta .ic")
+        or soup.select_one(".odevDetay, #content, .icerik, main")
+        or soup.body
+        or soup
+    )
     title_el = main.select_one("h1, h2, h3, .baslik")
     title = _clean_text(title_el)
 
@@ -231,7 +304,8 @@ def parse_assignment_detail_html(html: str, page_url: str) -> dict[str, Any]:
     seen: set[str] = set()
     for a in main.find_all("a", href=True):
         href = str(a["href"])
-        if any(token in href.lower() for token in ("dosya", "download", "indir", "file", "ek", ".pdf", ".zip", ".docx", ".pptx")):
+        # Real attachments look like /Sinif/1/Odev/2?g8998724
+        if re.search(r"\?g\d+$", href) or re.search(r"/Dosya/|\.(?:pdf|zip|docx?|pptx?|xlsx?)$", href, re.I):
             abs_url = urljoin(page_url, href)
             if abs_url in seen:
                 continue
@@ -268,6 +342,10 @@ def parse_files_html(html: str, page_url: str) -> list[dict[str, Any]]:
             continue
         href = str(link_el["href"]).strip()
         if not href or href.startswith("#") or href.lower().startswith("javascript:"):
+            continue
+        # Skip page chrome such as the logout link, and the root/parent folder links (?u123)
+        parsed = urlparse(href)
+        if not re.search(r"/(?:Sinif|Ders)Dosyalari/?$", parsed.path, re.I) or re.match(r"u\d+$", parsed.query):
             continue
         abs_url = urljoin(page_url, href)
         if abs_url in seen_urls:
@@ -321,6 +399,7 @@ class NinovaClient:
         *,
         course_url: str | None = None,
         limit: int = 20,
+        full_text: bool = False,
     ) -> list[dict[str, Any]]:
         """Fetch global Ninova announcements or a specific course's announcements."""
         if course_url:
@@ -330,7 +409,14 @@ class NinovaClient:
             target = f"{self.base_url}/Kampus1"
         resp = self.session.get(target)
         resp.raise_for_status()
-        return parse_announcements_html(resp.text, str(resp.url), limit=limit)
+        announcements = parse_announcements_html(resp.text, str(resp.url), limit=limit)
+        if full_text:
+            for item in announcements:
+                if "/Duyuru/" in item["url"] and (not item["body"] or item["body"].endswith("...")):
+                    page = self.session.get(item["url"])
+                    if page.status_code == 200:
+                        item["body"] = parse_announcement_body(page.text) or item["body"]
+        return announcements
 
     def list_assignments(self, course_url: str) -> list[dict[str, Any]]:
         """List assignments for a Ninova course."""

@@ -10,7 +10,7 @@ from pathlib import Path
 
 import httpx
 
-from itu_mcp.auth import CookieStore, Credentials, CredentialStore, ITUSession
+from itu_mcp.auth import CookieStore, Credentials, CredentialStore, ITUError, ITUSession
 from itu_mcp.mail import ITUMailClient, decode_mime_header, extract_body_and_attachments
 from itu_mcp.ninova import (
     NinovaClient,
@@ -42,6 +42,8 @@ class NinovaTests(unittest.TestCase):
             <li><a href="/Sinif/12345">BLG 335E - Analysis of Algorithms I</a></li>
             <li><a href="/Sinif/67890">MAT 271E - Probability and Statistics</a></li>
             <li><a href="/Sinif/12345/Duyurular">Duyurular</a></li>
+            <li><a href="/Sinif/12345/Duyuru/99">Today's Class</a></li>
+            <li><a href="/Sinif/12345/Odev/42">BLG 335E Homework 1</a></li>
           </ul>
         </div>
         """
@@ -90,6 +92,84 @@ class NinovaTests(unittest.TestCase):
                 self.assertTrue(saved.exists())
                 self.assertEqual(saved.name, "Ödev_1.pdf")
                 self.assertEqual(saved.read_bytes(), b"%PDF-1.4 fake pdf")
+
+    def test_live_layout_files_skip_logout_and_parent_links(self) -> None:
+        html = """
+        <table><tr><td>Hoş Geldiniz</td><td><a href="http://girisv3.itu.edu.tr/Logout.aspx">Oturumu Kapat</a></td></tr></table>
+        <table><tr><td><a href="/Sinif/1.2/SinifDosyalari?u0">Ana Dizin</a></td></tr></table>
+        <table class="data">
+          <tr><td><img src="/images/ds/ikon-pdf.png"/><a href="/Sinif/1.2/SinifDosyalari?g87">a.pdf</a></td><td>1 MB</td><td>16 Ekim 2026 11:36</td></tr>
+        </table>
+        """
+        files = parse_files_html(html, "https://ninova.itu.edu.tr/Sinif/1.2/SinifDosyalari")
+        self.assertEqual([f["name"] for f in files], ["a.pdf"])
+
+    def test_live_layout_announcements(self) -> None:
+        course_html = """
+        <div class="orta"><div class="duyuruGoruntule">
+          <h2><a href="/Sinif/1.2/Duyuru/9">Poster Session</a></h2>
+          <div class="tarih"><span class="tarih">29 Aralık 2026 21:53</span></div>
+          <div class="icerik">Dear all, the session will take pl...</div>
+          <div class="tarih"><span class="tarih">Asistan Adı</span></div>
+        </div></div>
+        """
+        dashboard_html = """
+        <table class="data" id="ctl00_ContentPlaceHolder1_gvDuyurular">
+          <tr><th>Duyuru</th><th>Tarih</th></tr>
+          <tr><td><a href="/Sinif/1.2/Duyuru/9">Poster Session</a><br/>BLG 113E - Giriş / X</td><td><strong>29 Aralık<br/>21:53</strong></td></tr>
+        </table>
+        """
+        detail_html = '<div class="duyuruGoruntule"><div class="icerik"><p>Dear all,</p><p>At 13:30.</p></div></div>'
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            pages = {"/Sinif/1.2/Duyurular": course_html, "/Kampus1": dashboard_html, "/Sinif/1.2/Duyuru/9": detail_html}
+            return httpx.Response(200, text=pages[request.url.path])
+
+        with tempfile.TemporaryDirectory() as tmp, ITUSession(
+            credential_store=FakeCredStore(),
+            cookie_store=CookieStore(Path(tmp) / "cookies.json"),
+            transport=httpx.MockTransport(handler),
+        ) as session:
+            client = NinovaClient(session)
+            (item,) = client.get_announcements(course_url="/Sinif/1.2")
+            self.assertEqual(item["title"], "Poster Session")
+            self.assertEqual(item["date"], "29 Aralık 2026 21:53")
+            self.assertEqual(item["author"], "Asistan Adı")
+            self.assertTrue(item["body"].endswith("..."))
+            (item,) = client.get_announcements()
+            self.assertEqual((item["date"], item["course"]), ("29 Aralık 21:53", "BLG 113E - Giriş / X"))
+            (item,) = client.get_announcements(course_url="/Sinif/1.2", full_text=True)
+            self.assertEqual(item["body"], "Dear all,\nAt 13:30.")
+
+    def test_live_layout_assignments(self) -> None:
+        html = """
+        <table><tr><td>Hoş Geldiniz</td><td><a href="http://girisv3.itu.edu.tr/Logout.aspx">Oturumu Kapat</a></td></tr></table>
+        <table class="data" id="ctl00_ContentPlaceHolder1_gvOdevListesi"><tr><td>
+          <h2><a href="/Sinif/1.2/Odev/7">Project Report</a></h2>
+          <strong>Teslim Başlangıcı : </strong>29 Aralık 2026 00:00<br/>
+          <strong>Teslim Bitişi : </strong>05 Ocak 2027 23:59<br/>
+          Ödevde istenen toplam <strong class="uyari">1</strong> adet dosyanın
+          <strong class="uyari">0</strong> adedini sisteme yüklediniz.
+          <a href="/Sinif/1.2/Odev/7">Ödevi Görüntüle</a>
+        </td></tr></table>
+        """
+        page = "https://ninova.itu.edu.tr/Sinif/1.2/Odevler"
+        (hw,) = parse_assignments_html(html, page)
+        self.assertEqual(hw["title"], "Project Report")
+        self.assertEqual(hw["due_date"], "05 Ocak 2027 23:59")
+        self.assertEqual((hw["files_requested"], hw["files_uploaded"]), (1, 0))
+        # A course without assignments must not report the page header as one
+        self.assertEqual(parse_assignments_html(html.split("</table>")[0] + "</table>", page), [])
+
+        detail_html = """
+        <div class="icerik"><div class="sol"><h2>Sınıf İşlemleri</h2><a href="/Sinif/1.2/SinifDosyalari">Sınıf Dosyaları</a></div>
+        <div class="orta"><div class="ic"><h1>Project Report</h1><p>5-6 pages.</p>
+          <a href="/Sinif/1.2/Odev/7/OdevGonder">Ödevi Yükle</a>
+          <a href="/Sinif/1.2/Odev/7?g899">Guidelines.pdf</a></div></div></div>
+        """
+        detail = parse_assignment_detail_html(detail_html, "https://ninova.itu.edu.tr/Sinif/1.2/Odev/7")
+        self.assertEqual(detail["title"], "Project Report")
+        self.assertEqual([f["name"] for f in detail["attachments"]], ["Guidelines.pdf"])
 
     def test_parse_announcements_and_assignments(self) -> None:
         ann_html = """
@@ -158,6 +238,16 @@ class OBSTests(unittest.TestCase):
                 )
             if url.endswith("/api/ogrenci/sinif/KayitliSinifListesi/806"):
                 return httpx.Response(200, json={"kayitSinifResultList": [{"crn": "10101", "dersKodu": "BLG 335E"}]})
+            if request.url.path == "/api/ogrenci/Takvim/FinalTakvimi":
+                if request.url.params["donemId"] != "806":
+                    return httpx.Response(200, json={"statusCode": 1, "resultMessage": "Akademik dönem bulunamadı."})
+                exam = {"dersKodu": "B", "baslangicTarihi": "2027-01-06T15:00:00", "finalMekanList": None}
+                first = {
+                    "dersKodu": "A",
+                    "baslangicTarihi": "2027-01-05T09:00:00",
+                    "finalMekanList": [{"binaAdi": "BBB", "derslikKodu": "Z-18"}],
+                }
+                return httpx.Response(200, json={"statusCode": 0, "finalBilgiList": [exam, first]})
             if url.endswith("/api/ogrenci/Belgeler/TranskriptOnizleme"):
                 return httpx.Response(200, json={"belgeAsByteArray": fake_pdf_b64})
             if "DersProgramSearch" in url:
@@ -178,6 +268,12 @@ class OBSTests(unittest.TestCase):
                 courses = obs.get_courses()
                 self.assertEqual(courses["semester_id"], 806)
                 self.assertEqual(courses["courses"][0]["crn"], "10101")
+
+                finals = obs.get_final_exams()["final_exams"]
+                self.assertEqual([e["course_code"] for e in finals], ["A", "B"])
+                self.assertEqual(finals[0]["rooms"], [{"building": "BBB", "room": "Z-18"}])
+                with self.assertRaises(ITUError):
+                    obs.get_final_exams(semester_id=1)
 
                 tr = obs.get_transcript(dest_dir=tmp)
                 self.assertTrue(Path(tr["path"]).exists())

@@ -20,6 +20,7 @@ Tek bir kurulumla **İTÜ Ninova**, **İTÜ OBS / Kepler (salt-okunur)** ve **İ
 - Öğrenci profili, bölüm, danışman ve GANO bilgisi (`obs_get_profile`)
 - Kayıtlı dersler ve CRN'ler (`obs_get_courses`)
 - Haftalık ders programı (`obs_get_schedule`)
+- Final sınav takvimi (`obs_get_final_exams`)
 - Dönem içi notlar ve transkript (`obs_get_grades`, `obs_get_transcript`)
 - **Giriş gerektirmeyen** herkese açık bölüm ders programı arama (`obs_search_course_schedule`, ör. `BLG`, `MAT`, `FIZ`)
 - Güvenlik nedeniyle ders ekleme/bırakma gibi hiçbir yazma işlemi **bulunmaz**

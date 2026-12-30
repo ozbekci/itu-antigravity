@@ -90,11 +90,16 @@ TOOLS: list[dict[str, Any]] = [
         properties={
             "course_url": {"type": "string", "description": "Optional course URL. Omit for global Kampus1 announcements."},
             "limit": {"type": "integer", "description": "Maximum number of announcements to return (default 20).", "default": 20},
+            "full_text": {
+                "type": "boolean",
+                "description": "Lists shorten long announcements ('...') and the dashboard omits their text. Set true to open each one and return its full text (slower).",
+                "default": False,
+            },
         },
     ),
     _tool_def(
         "ninova_list_assignments",
-        "List assignments/homeworks (title, dates, status, detail URL) for a Ninova course.",
+        "List assignments/homeworks (title, dates, number of files requested and uploaded, detail URL) for a Ninova course.",
         properties={"course_url": {"type": "string", "description": "Course URL from ninova_list_courses."}},
         required=["course_url"],
     ),
@@ -144,6 +149,13 @@ TOOLS: list[dict[str, Any]] = [
     _tool_def(
         "obs_get_schedule",
         "Fetch the student's weekly class schedule (days, times, rooms, instructors) from ITU OBS/Kepler (read-only).",
+        properties={
+            "semester_id": {"type": "integer", "description": "Optional akademikDonemId (defaults to active semester)."},
+        },
+    ),
+    _tool_def(
+        "obs_get_final_exams",
+        "Fetch the student's final exam calendar (dates, times, rooms) from ITU OBS/Kepler (read-only). If several rooms are listed, the student's own seat is announced separately, usually on Ninova.",
         properties={
             "semester_id": {"type": "integer", "description": "Optional akademikDonemId (defaults to active semester)."},
         },
@@ -334,6 +346,7 @@ class ITUMCPServer:
             "ninova_get_announcements": lambda a: self.ninova.get_announcements(
                 course_url=a.get("course_url"),
                 limit=int(a.get("limit", 20)),
+                full_text=bool(a.get("full_text", False)),
             ),
             "ninova_list_assignments": lambda a: self.ninova.list_assignments(a["course_url"]),
             "ninova_get_assignment_detail": lambda a: self.ninova.get_assignment_detail(a["assignment_url"]),
@@ -352,6 +365,7 @@ class ITUMCPServer:
             "obs_get_profile": lambda a: self.obs.get_profile(),
             "obs_get_courses": lambda a: self.obs.get_courses(semester_id=a.get("semester_id")),
             "obs_get_schedule": lambda a: self.obs.get_schedule(semester_id=a.get("semester_id")),
+            "obs_get_final_exams": lambda a: self.obs.get_final_exams(semester_id=a.get("semester_id")),
             "obs_get_grades": lambda a: self.obs.get_grades(semester_id=a.get("semester_id")),
             "obs_get_transcript": lambda a: self.obs.get_transcript(
                 language=str(a.get("language", "tr")),

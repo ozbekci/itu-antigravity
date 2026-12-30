@@ -53,7 +53,8 @@ def mail_send_enabled() -> bool:
     return os.environ.get(MAIL_SEND_ENV, "").strip().lower() in ("1", "true", "yes")
 
 
-HTTP_TIMEOUT = float(os.environ.get("ITU_HTTP_TIMEOUT", "30"))
+# OBS can take over 20 seconds to answer, notably for the final exam calendar.
+HTTP_TIMEOUT = float(os.environ.get("ITU_HTTP_TIMEOUT", "60"))
 USER_AGENT = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
     "AppleWebKit/537.36 (KHTML, like Gecko) "

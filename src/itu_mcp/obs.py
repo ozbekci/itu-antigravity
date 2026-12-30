@@ -193,6 +193,33 @@ class OBSClient:
             "schedule": payload.get("kayitSinifResultList") or [],
         }
 
+    def get_final_exams(self, semester_id: int | str | None = None) -> dict[str, Any]:
+        """Fetch the student's final exam calendar for the active (or specified) semester."""
+        donem_id = self._resolve_semester_id(semester_id)
+        payload = self._get_json("/api/ogrenci/Takvim/FinalTakvimi", params={"donemId": donem_id})
+        if payload.get("statusCode"):
+            raise ITUError(f"OBS final exam calendar is not available: {payload.get('resultMessage')}")
+        exams = [
+            {
+                "course_code": exam.get("dersKodu"),
+                "course_name": exam.get("dersAdiTR"),
+                "crn": exam.get("crn"),
+                "start": exam.get("baslangicTarihi"),
+                "end": exam.get("bitisTarihi"),
+                "rooms": [
+                    {"building": room.get("binaAdi"), "room": room.get("derslikKodu")}
+                    for room in exam.get("finalMekanList") or []
+                ],
+            }
+            for exam in payload.get("finalBilgiList") or []
+        ]
+        return {
+            "source_url": f"{self.obs_base_url}/api/ogrenci/Takvim/FinalTakvimi?donemId={donem_id}",
+            "format": "json",
+            "semester_id": donem_id,
+            "final_exams": sorted(exams, key=lambda exam: exam["start"] or ""),
+        }
+
     def get_grades(self, semester_id: int | str | None = None) -> dict[str, Any]:
         """Fetch in-term grades, letter grades, and attendance for the active (or specified) semester."""
         donem_id = self._resolve_semester_id(semester_id)
