@@ -1,7 +1,7 @@
+# Usage: install.ps1 [client ...] [--enable-mail-send]
 $ErrorActionPreference = "Stop"
 
 $RepoDir = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-$PluginDir = Join-Path $env:USERPROFILE ".gemini\config\plugins\itu"
 $VenvDir = Join-Path $RepoDir ".venv"
 
 function Get-PythonCommand {
@@ -23,48 +23,30 @@ if ($PyCmd.Length -eq 2) {
 }
 
 $PipBin = Join-Path $VenvDir "Scripts\pip.exe"
-$McpBin = Join-Path $VenvDir "Scripts\itu-mcp.exe"
-$CliBin = Join-Path $VenvDir "Scripts\itu-antigravity.exe"
+$Bin = Join-Path $VenvDir "Scripts\itu-mcp.exe"
 
-Write-Host "==> Installing itu-antigravity (editable, with Windows Credential Manager keyring)"
+Write-Host "==> Installing itu-mcp (editable, with Windows Credential Manager keyring)"
 & $PipBin install --upgrade pip | Out-Null
+# The package used to be called itu-antigravity and owns the same commands.
+if ((& $PipBin list --format=freeze) -match "^itu[-_]antigravity==") {
+    & $PipBin uninstall -y itu-antigravity | Out-Null
+}
+Remove-Item -Recurse -Force -ErrorAction SilentlyContinue (Join-Path $RepoDir "src\itu_antigravity.egg-info")
 & $PipBin install -e $RepoDir
+if ($LASTEXITCODE -ne 0) { throw "pip install basarisiz oldu." }
 
-Write-Host "==> Installing Antigravity plugin bundle to $PluginDir"
-New-Item -ItemType Directory -Force -Path (Join-Path $PluginDir "assets") | Out-Null
-New-Item -ItemType Directory -Force -Path (Join-Path $PluginDir "rules") | Out-Null
-New-Item -ItemType Directory -Force -Path (Join-Path $PluginDir "skills\itu") | Out-Null
-
-Copy-Item -Force (Join-Path $RepoDir "plugin.json") (Join-Path $PluginDir "plugin.json")
-Copy-Item -Force (Join-Path $RepoDir "README.md") (Join-Path $PluginDir "README.md")
-Copy-Item -Force (Join-Path $RepoDir "assets\logo.svg") (Join-Path $PluginDir "assets\logo.svg")
-Copy-Item -Force (Join-Path $RepoDir "rules\AGENTS.md") (Join-Path $PluginDir "rules\AGENTS.md")
-Copy-Item -Force (Join-Path $RepoDir "skills\itu\SKILL.md") (Join-Path $PluginDir "skills\itu\SKILL.md")
-
-$McpConfig = @{
-    mcpServers = @{
-        "itu-campus" = @{
-            command = $McpBin
-            args    = @()
-            env     = @{
-                PYTHONUTF8 = "1"
-            }
-        }
-    }
-} | ConvertTo-Json -Depth 5
-
-[System.IO.File]::WriteAllText(
-    (Join-Path $PluginDir "mcp_config.json"),
-    $McpConfig + "`n",
-    (New-Object System.Text.UTF8Encoding($false))
-)
+if ($args.Count -gt 0) {
+    Write-Host "==> Adding the server to: $args"
+    & $Bin install @args
+    if ($LASTEXITCODE -ne 0) { throw "itu-mcp install basarisiz oldu." }
+}
 
 Write-Host ""
 Write-Host "Kurulum tamamlandi!"
-Write-Host "  - Plugin klasoru : $PluginDir"
-Write-Host "  - CLI araci      : $CliBin"
-Write-Host "  - MCP sunucusu   : $McpBin"
-Write-Host ""
-Write-Host "Sonraki adim - ITU hesabini Windows Credential Manager'a guvenli kaydet:"
-Write-Host "  $CliBin login"
-Write-Host "  $CliBin test"
+if ($args.Count -eq 0) {
+    Write-Host "Yapay zeka aracina ekle (claude-code, claude-desktop, cursor, vscode, codex, antigravity):"
+    Write-Host "  & `"$Bin`" install claude-code"
+}
+Write-Host "ITU hesabini guvenli kaydet ve test et:"
+Write-Host "  & `"$Bin`" login"
+Write-Host "  & `"$Bin`" test"

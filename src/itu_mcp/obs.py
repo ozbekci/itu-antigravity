@@ -228,7 +228,7 @@ class OBSClient:
         language: str = "tr",
         dest_dir: str | None = None,
     ) -> dict[str, Any]:
-        """Fetch official transcript PDF preview and save locally so Antigravity can read it."""
+        """Fetch official transcript PDF preview and save locally so the agent can read it."""
         lang = language.lower().strip()
         endpoint = (
             "/api/ogrenci/Belgeler/TranskriptIngilizceOnizleme"

@@ -1,8 +1,0 @@
-{
-  "mcpServers": {
-    "itu-campus": {
-      "command": "itu-mcp",
-      "args": []
-    }
-  }
-}

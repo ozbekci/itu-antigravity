@@ -20,6 +20,7 @@ from .config import (
     GIRIS_HOST,
     HTTP_TIMEOUT,
     KEYCHAIN_SERVICE,
+    LEGACY_KEYCHAIN_SERVICE,
     PROFILE_FILE,
     USER_AGENT,
     ensure_secure_dir,
@@ -131,13 +132,34 @@ class CredentialStore:
             text=True,
         )
 
+    @property
+    def _services(self) -> tuple[str, ...]:
+        """Service names to look up: the current one, then the pre-rename one."""
+        if self.service == KEYCHAIN_SERVICE:
+            return (self.service, LEGACY_KEYCHAIN_SERVICE)
+        return (self.service,)
+
+    def _keyring_get_password(self, kr: Any, account: str) -> str | None:
+        for service in self._services:
+            password = kr.get_password(service, account)
+            if password:
+                return password
+        return None
+
     def _macos_get_password(self, account: str) -> str | None:
+        for service in self._services:
+            password = self._macos_find_password(service, account)
+            if password:
+                return password
+        return None
+
+    def _macos_find_password(self, service: str, account: str) -> str | None:
         result = subprocess.run(
             [
                 "/usr/bin/security",
                 "find-generic-password",
                 "-s",
-                self.service,
+                service,
                 "-a",
                 account,
                 "-w",
@@ -150,18 +172,19 @@ class CredentialStore:
         return result.stdout.rstrip("\r\n")
 
     def _macos_delete_password(self, account: str) -> None:
-        subprocess.run(
-            [
-                "/usr/bin/security",
-                "delete-generic-password",
-                "-s",
-                self.service,
-                "-a",
-                account,
-            ],
-            capture_output=True,
-            text=True,
-        )
+        for service in self._services:
+            subprocess.run(
+                [
+                    "/usr/bin/security",
+                    "delete-generic-password",
+                    "-s",
+                    service,
+                    "-a",
+                    account,
+                ],
+                capture_output=True,
+                text=True,
+            )
 
     def save(self, username: str, password: str) -> str:
         """Persist credentials securely and return the backend name used."""
@@ -182,7 +205,7 @@ class CredentialStore:
 
         raise ITUError(
             "No system keyring backend available. Install the optional 'keyring' "
-            "dependency (`pip install 'itu-antigravity[keyring]'`) or set "
+            "dependency (`pip install 'itu-mcp[keyring]'`) or set "
             "ITU_USERNAME and ITU_PASSWORD environment variables."
         )
 
@@ -192,7 +215,7 @@ class CredentialStore:
         if username:
             kr = self._try_keyring()
             if kr is not None:
-                pw = kr.get_password(self.service, username)
+                pw = self._keyring_get_password(kr, username)
                 if pw:
                     return Credentials(username=username, password=pw)
 
@@ -207,7 +230,7 @@ class CredentialStore:
             return Credentials(username=env_user, password=env_pass)
 
         raise CredentialsMissingError(
-            "No ITU credentials found. Run `itu-antigravity login` in your terminal "
+            "No ITU credentials found. Run `itu-mcp login` in your terminal "
             "to save your credentials securely in your system Keychain."
         )
 
@@ -217,10 +240,11 @@ class CredentialStore:
         if username:
             kr = self._try_keyring()
             if kr is not None:
-                try:
-                    kr.delete_password(self.service, username)
-                except Exception:
-                    pass
+                for service in self._services:
+                    try:
+                        kr.delete_password(service, username)
+                    except Exception:
+                        pass
             if sys.platform == "darwin":
                 self._macos_delete_password(username)
         self._clear_profile()
@@ -233,7 +257,7 @@ class CredentialStore:
 
         if stored_user:
             kr = self._try_keyring()
-            if kr is not None and kr.get_password(self.service, stored_user):
+            if kr is not None and self._keyring_get_password(kr, stored_user):
                 backend = "keyring"
                 has_secret = True
             elif sys.platform == "darwin" and self._macos_get_password(stored_user):
@@ -253,7 +277,7 @@ class CredentialStore:
 
 
 class CookieStore:
-    """Owner-only JSON cookie jar persisted under ~/.config/itu-antigravity/."""
+    """Owner-only JSON cookie jar persisted under the config directory."""
 
     def __init__(self, cookie_file: Path = COOKIE_FILE) -> None:
         self.cookie_file = cookie_file
@@ -385,7 +409,7 @@ def parse_girisv3_form(
             f"ITU login presented an interactive challenge ({challenge}). "
             "Automatic login cannot bypass CAPTCHA or 2FA challenges. "
             "Log in through your browser and import your session cookies with "
-            "`itu-antigravity import-cookies`."
+            "`itu-mcp import-cookies`."
         )
 
     soup = BeautifulSoup(html, "html.parser")
@@ -516,7 +540,7 @@ class ITUSession:
             if challenge:
                 raise InteractiveChallengeError(
                     f"ITU login requested an interactive challenge ({challenge}). "
-                    "Please sign in via your browser and run `itu-antigravity import-cookies`."
+                    "Please sign in via your browser and run `itu-mcp import-cookies`."
                 )
             reason = _extract_login_error(resp.text) or "Invalid credentials or login rejected."
             raise AuthenticationError(f"ITU SSO login failed: {reason}")

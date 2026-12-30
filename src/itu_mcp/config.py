@@ -1,4 +1,4 @@
-"""Configuration, endpoints, and safe filesystem helpers for itu-antigravity."""
+"""Configuration, endpoints, and safe filesystem helpers for itu-mcp."""
 
 from __future__ import annotations
 
@@ -6,11 +6,24 @@ import os
 import re
 from pathlib import Path
 
-APP_NAME = "itu-antigravity"
-KEYCHAIN_SERVICE = "itu-antigravity"
+APP_NAME = "itu-mcp"
+KEYCHAIN_SERVICE = "itu-mcp"
+
+# Name used before the project became client-agnostic. Existing logins and
+# cookies saved under it keep working without a new login.
+LEGACY_APP_NAME = "itu-antigravity"
+LEGACY_KEYCHAIN_SERVICE = "itu-antigravity"
+
+
+def default_config_dir(home: Path) -> Path:
+    """Return the config folder, reusing the pre-rename one if only that exists."""
+    current = home / ".config" / APP_NAME
+    legacy = home / ".config" / LEGACY_APP_NAME
+    return legacy if legacy.is_dir() and not current.exists() else current
+
 
 CONFIG_DIR = Path(
-    os.environ.get("ITU_CONFIG_DIR", str(Path.home() / ".config" / APP_NAME))
+    os.environ.get("ITU_CONFIG_DIR") or default_config_dir(Path.home())
 ).expanduser()
 COOKIE_FILE = CONFIG_DIR / "cookies.json"
 PROFILE_FILE = CONFIG_DIR / "profile.json"
@@ -31,6 +44,15 @@ IMAP_PORT = int(os.environ.get("ITU_IMAP_PORT", "993"))
 SMTP_HOST = os.environ.get("ITU_SMTP_HOST", "smtp.itu.edu.tr")
 SMTP_PORT = int(os.environ.get("ITU_SMTP_PORT", "587"))
 SMTP_USE_SSL = os.environ.get("ITU_SMTP_SSL", "false").lower() in ("1", "true", "yes")
+
+# Agents set mail_send's `confirm` flag themselves, so sending is opt-in.
+MAIL_SEND_ENV = "ITU_ENABLE_MAIL_SEND"
+
+
+def mail_send_enabled() -> bool:
+    """Whether the user has opted in to letting agents send email."""
+    return os.environ.get(MAIL_SEND_ENV, "").strip().lower() in ("1", "true", "yes")
+
 
 HTTP_TIMEOUT = float(os.environ.get("ITU_HTTP_TIMEOUT", "30"))
 USER_AGENT = (

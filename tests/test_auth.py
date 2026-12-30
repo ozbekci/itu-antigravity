@@ -7,10 +7,11 @@ import stat
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import httpx
 
-from itu_antigravity.auth import (
+from itu_mcp.auth import (
     AuthenticationError,
     CookieStore,
     Credentials,
@@ -19,7 +20,7 @@ from itu_antigravity.auth import (
     ITUSession,
     parse_girisv3_form,
 )
-from itu_antigravity.config import resolve_download_path, sanitize_filename
+from itu_mcp.config import default_config_dir, resolve_download_path, sanitize_filename
 
 SAMPLE_GIRIS_HTML = """
 <!DOCTYPE html>
@@ -47,6 +48,36 @@ class FakeCredStore(CredentialStore):
 
     def status(self) -> dict:
         return {"configured": True, "username": self._creds.short_username, "backend": "test"}
+
+
+class LegacyNameTests(unittest.TestCase):
+    """Logins saved while the project was called itu-antigravity must keep working."""
+
+    def test_config_dir_falls_back_to_legacy_only_when_needed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            self.assertEqual(default_config_dir(home).name, "itu-mcp")
+            (home / ".config" / "itu-antigravity").mkdir(parents=True)
+            self.assertEqual(default_config_dir(home).name, "itu-antigravity")
+            (home / ".config" / "itu-mcp").mkdir()
+            self.assertEqual(default_config_dir(home).name, "itu-mcp")
+
+    def test_password_is_read_from_and_deleted_under_both_names(self) -> None:
+        saved = {("itu-antigravity", "ogrenci21"): "old"}
+        kr = mock.Mock()
+        kr.get_password.side_effect = lambda service, user: saved.get((service, user))
+        kr.delete_password.side_effect = lambda service, user: saved.pop((service, user))
+        with tempfile.TemporaryDirectory() as tmp:
+            store = CredentialStore(profile_file=Path(tmp) / "profile.json")
+            store._save_profile_username("ogrenci21")
+            with mock.patch.object(store, "_try_keyring", return_value=kr), mock.patch.object(
+                store, "_macos_delete_password"
+            ):
+                self.assertEqual(store.load().password, "old")
+                saved[("itu-mcp", "ogrenci21")] = "new"
+                self.assertEqual(store.load().password, "new")
+                store.delete()
+        self.assertEqual(saved, {})
 
 
 class AuthTests(unittest.TestCase):

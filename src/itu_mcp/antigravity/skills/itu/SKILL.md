@@ -16,13 +16,13 @@ Use the `itu-campus` MCP tools to work seamlessly across ITU Ninova, OBS/Kepler,
 If any tool reports missing credentials, call `itu_auth_status` and instruct the user to run in their terminal (never paste passwords in chat):
 
 ```bash
-itu-antigravity login
+itu-mcp login
 ```
 
 If ITU `girisv3` requests CAPTCHA or 2FA, guide them to import their browser session cookie:
 
 ```bash
-itu-antigravity import-cookies --domain ninova.itu.edu.tr
+itu-mcp import-cookies --domain ninova.itu.edu.tr
 ```
 
 ## Core Workflows
@@ -50,7 +50,7 @@ itu-antigravity import-cookies --domain ninova.itu.edu.tr
 - `mail_list_messages(unread_only=True)` or `mail_search(sender=..., subject=..., query=...)` to find emails from professors, assistants, or BİDB/Öğrenci İşleri.
 - `mail_read_message(uid=...)` reads the full message without marking it as read.
 - `mail_download_attachment(uid=..., filename=...)` saves attachments locally under `~/Documents/ITU/Mail/` so you can read them with `read_file`.
-- `mail_send`: **Always** preview the email first (`confirm: false` or display in chat) and only send with `confirm: true` after the user explicitly says yes.
+- `mail_send` (only available if the user enabled it): **Always** preview the email first (`confirm: false` or display in chat) and only send with `confirm: true` after the user explicitly says yes.
 
 ### 4. Combined Academic Briefing
 

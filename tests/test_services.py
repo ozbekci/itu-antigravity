@@ -10,9 +10,9 @@ from pathlib import Path
 
 import httpx
 
-from itu_antigravity.auth import CookieStore, Credentials, CredentialStore, ITUSession
-from itu_antigravity.mail import ITUMailClient, decode_mime_header, extract_body_and_attachments
-from itu_antigravity.ninova import (
+from itu_mcp.auth import CookieStore, Credentials, CredentialStore, ITUSession
+from itu_mcp.mail import ITUMailClient, decode_mime_header, extract_body_and_attachments
+from itu_mcp.ninova import (
     NinovaClient,
     parse_announcements_html,
     parse_assignment_detail_html,
@@ -20,7 +20,7 @@ from itu_antigravity.ninova import (
     parse_courses_html,
     parse_files_html,
 )
-from itu_antigravity.obs import OBSClient
+from itu_mcp.obs import OBSClient
 
 
 class FakeCredStore(CredentialStore):
